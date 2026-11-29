@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: chat-server
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: ADMIN_PASSWORD
+        value: "1029"
+      - key: DATABASE_URL
+        sync: false

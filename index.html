@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>멤버 전용 채팅방</title>
+<style>
+:root{--bg:#f6f7fb;--panel:#fff;--text:#1d2333;--muted:#7a8196;--me:#4f6bed;--other:#eceef5;--line:#e1e4ee;--danger:#d64545}
+@media (prefers-color-scheme:dark){:root{--bg:#12141c;--panel:#1b1e2a;--text:#e8eaf2;--muted:#8a90a6;--me:#5d78ff;--other:#272b3a;--line:#2b3042;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;justify-content:center}
+.app{width:100%;max-width:640px;height:100%;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+input{font:inherit;color:var(--text)}
+button{border:0;border-radius:22px;padding:0 20px;background:var(--me);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+#login{margin:auto;width:100%;max-width:340px;padding:24px;display:flex;flex-direction:column;gap:12px}
+#login h1{font-size:22px;margin:0 0 4px;text-align:center}
+#login p{margin:0 0 8px;color:var(--muted);font-size:14px;text-align:center;line-height:1.5}
+#login input{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:15px;outline:none}
+#login input:focus,#q input:focus,#text:focus{border-color:var(--me)}
+#login button{height:46px;border-radius:12px}
+#err{color:var(--danger);font-size:13px;min-height:18px;text-align:center}
+.link{background:none;color:var(--muted);font-size:13px;font-weight:400;padding:0;text-decoration:underline}
+#chat{display:none;flex-direction:column;height:100%;min-height:0}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+header h1{font-size:16px;margin:0;flex:1}
+#status{font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#aaa}.dot.on{background:#2fbf71}
+.pill{font-size:12px;font-weight:400;padding:6px 11px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#admin{display:none;border-bottom:1px solid var(--line);padding:12px 16px;background:var(--bg);max-height:50%;overflow-y:auto}
+#admin h2{font-size:13px;margin:12px 0 6px;color:var(--muted)}
+#admin h2:first-child{margin-top:0}
+.form{display:flex;gap:6px;flex-wrap:wrap}
+.form input{flex:1;min-width:110px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px;outline:none}
+.form button{padding:0 16px;height:38px;border-radius:10px;font-size:14px}
+#result{display:none;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--panel);border:1px dashed var(--me);font-size:14px;line-height:1.6;word-break:break-all}
+#result b{font-size:18px;letter-spacing:1px}
+.row{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row span{flex:1;word-break:break-all}
+.row button{padding:5px 10px;font-size:12px;border-radius:10px}
+.row button.rm{background:var(--danger)}
+#list{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.empty{margin:auto;color:var(--muted);font-size:14px;text-align:center}
+.msg{max-width:78%;display:flex;flex-direction:column;gap:3px}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.name,.time{font-size:12px;color:var(--muted)}.time{font-size:11px}
+.bubble{padding:9px 13px;border-radius:16px;background:var(--other);line-height:1.45;white-space:pre-wrap;word-break:break-word;font-size:15px}
+.me .bubble{background:var(--me);color:#fff}
+.bar{display:flex;gap:8px;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px)) 12px;border-top:1px solid var(--line)}
+#text{flex:1;padding:11px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:15px;outline:none}
+.bar button{height:44px}
+</style>
+</head>
+<body>
+<div class="app">
+  <form id="login" onsubmit="return false">
+    <h1>🔒 멤버 전용 채팅방</h1>
+    <p>관리자에게 받은 닉네임과 접속 코드로 입장해요.</p>
+    <input id="nick" placeholder="닉네임" maxlength="12" autocomplete="username">
+    <input id="code" type="password" placeholder="접속 코드" maxlength="40" autocomplete="current-password">
+    <div id="err"></div>
+    <button id="enter" type="submit">입장</button>
+    <button class="link" id="adminLogin" type="button">관리자로 로그인</button>
+  </form>
+
+  <div id="chat">
+    <header>
+      <h1>💬 채팅방</h1><span id="status">연결 중…</span><span class="dot" id="dot"></span>
+      <button class="pill" id="adminBtn" style="display:none">👥 계정 관리</button>
+      <button class="pill" id="logout">로그아웃</button>
+    </header>
+    <div id="admin">
+      <h2>새 계정 할당</h2>
+      <div class="form"><input id="q" placeholder="닉네임 (2~12자)" maxlength="12"><input id="qc" placeholder="접속 코드 (비우면 자동 생성)" maxlength="20"><button id="add">할당</button></div>
+      <div id="result"></div>
+      <h2>할당된 계정</h2><div id="accounts"></div>
+    </div>
+    <div id="list"><div class="empty">연결 중…</div></div>
+    <div class="bar"><input id="text" maxlength="500" placeholder="메시지를 입력하세요" autocomplete="off"><button id="send" disabled>전송</button></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let token=null,me=null,ws=null,online=0,retry=0;
+try{token=localStorage.getItem('token')}catch(e){}
+
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}});
+  let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(d.error||'오류가 발생했어요.');e.status=r.status;throw e}
+  return d;
+}
+function showLogin(msg){
+  $('chat').style.display='none';$('login').style.display='flex';$('err').textContent=msg||'';
+}
+function logout(msg){
+  token=null;me=null;try{localStorage.removeItem('token')}catch(e){}
+  const s=ws;ws=null;if(s)s.close();
+  $('admin').style.display='none';showLogin(msg);
+}
+function enter(){
+  $('login').style.display='none';$('chat').style.display='flex';
+  $('adminBtn').style.display=me.admin?'':'none';
+  $('list').textContent='';connect();
+}
+async function doLogin(){
+  $('err').textContent='';
+  try{
+    const d=await api('/api/login',{method:'POST',body:JSON.stringify({nick:$('nick').value.trim(),code:$('code').value})});
+    token=d.token;me={nick:d.nick,admin:d.admin};try{localStorage.setItem('token',token)}catch(e){}
+    $('code').value='';enter();
+  }catch(e){$('err').textContent=e.message}
+}
+$('enter').onclick=doLogin;
+$('adminLogin').onclick=()=>{$('nick').value='관리자';$('code').focus()};
+$('logout').onclick=()=>logout();
+
+/* ---------- 채팅 ---------- */
+function add(m){
+  const e=$('list').querySelector('.empty');if(e)e.remove();
+  const mine=me&&m.name===me.nick,w=document.createElement('div');w.className='msg'+(mine?' me':'');
+  if(!mine){const n=document.createElement('div');n.className='name';n.textContent=m.name;w.appendChild(n)}
+  const b=document.createElement('div');b.className='bubble';b.textContent=m.text;w.appendChild(b);
+  const t=document.createElement('div');t.className='time';
+  t.textContent=new Date(m.ts).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
+  w.appendChild(t);$('list').appendChild(w);$('list').scrollTop=$('list').scrollHeight;
+}
+function setStatus(){const on=!!ws&&ws.readyState===1;$('status').textContent=on?`접속자 ${online}명`:'연결 끊김';$('dot').classList.toggle('on',on)}
+function connect(){
+  const sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?token='+encodeURIComponent(token));
+  ws=sock;
+  sock.onmessage=e=>{
+    const d=JSON.parse(e.data);
+    if(d.type==='history'){retry=0;$('list').textContent='';
+      if(!d.messages.length){const x=document.createElement('div');x.className='empty';x.textContent='아직 메시지가 없어요. 첫 메시지를 남겨보세요!';$('list').appendChild(x)}
+      d.messages.forEach(add);$('send').disabled=!$('text').value.trim();setStatus()}
+    else if(d.type==='chat')add(d.message);
+    else if(d.type==='online'){online=d.count;setStatus()}
+  };
+  sock.onclose=e=>{
+    if(sock!==ws)return;
+    $('send').disabled=true;setStatus();
+    if(e.code===4001)return logout('접속 권한이 없거나 계정이 변경됐어요. 다시 로그인해 주세요.');
+    setTimeout(()=>{if(sock===ws&&token)connect()},Math.min(1000*2**retry++,10000));
+  };
+}
+function doSend(){
+  const v=$('text').value.trim();if(!v||!ws||ws.readyState!==1)return;
+  ws.send(JSON.stringify({type:'chat',text:v}));$('text').value='';$('send').disabled=true;
+}
+$('text').addEventListener('input',()=>$('send').disabled=!(ws&&ws.readyState===1)||!$('text').value.trim());
+$('text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doSend()}});
+$('send').onclick=doSend;
+
+/* ---------- 관리자 ---------- */
+function row(label,btns){
+  const r=document.createElement('div');r.className='row';
+  const s=document.createElement('span');s.textContent=label;r.appendChild(s);
+  btns.forEach(([t,cls,fn])=>{const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=fn;r.appendChild(b)});
+  return r;
+}
+function showResult(nick,code,reset){
+  const r=$('result');r.textContent='';r.style.display='block';
+  r.append(`‘${nick}’ 계정이 ${reset?'재발급':'할당'}됐어요. 접속 코드: `);
+  const b=document.createElement('b');b.textContent=code;r.appendChild(b);
+  r.append(' (지금만 볼 수 있으니 복사해서 전달하세요) ');
+  const c=document.createElement('button');c.className='pill';c.textContent='복사';
+  c.onclick=async()=>{try{await navigator.clipboard.writeText(code);c.textContent='복사됨'}catch(e){c.textContent='직접 복사해 주세요'}};
+  r.appendChild(c);
+}
+async function loadAccounts(){
+  const box=$('accounts');
+  try{
+    const {accounts}=await api('/api/accounts');box.textContent='';
+    if(!accounts.length){const d=document.createElement('div');d.className='empty';d.style.textAlign='left';d.textContent='아직 할당된 계정이 없어요.';box.appendChild(d)}
+    accounts.forEach(a=>box.appendChild(row(a.nick,[
+      ['코드 재발급','',async()=>{if(!confirm(`‘${a.nick}’의 접속 코드를 새로 발급할까요? 지금 접속 중이면 로그아웃돼요.`))return;
+        try{const d=await api('/api/accounts',{method:'POST',body:JSON.stringify({nick:a.nick})});showResult(d.nick,d.code,true)}catch(e){alert(e.message)}}],
+      ['삭제','rm',async()=>{if(!confirm(`‘${a.nick}’ 계정을 삭제할까요?`))return;
+        try{await api('/api/accounts?nick='+encodeURIComponent(a.nick),{method:'DELETE'});loadAccounts()}catch(e){alert(e.message)}}]
+    ])));
+  }catch(e){box.textContent=e.message}
+}
+$('add').onclick=async()=>{
+  const nick=$('q').value.trim();if(!nick)return;
+  try{
+    const d=await api('/api/accounts',{method:'POST',body:JSON.stringify({nick,code:$('qc').value.trim()})});
+    showResult(d.nick,d.code,d.reset);$('q').value='';$('qc').value='';loadAccounts();
+  }catch(e){alert(e.message)}
+};
+$('adminBtn').onclick=()=>{const a=$('admin'),open=a.style.display!=='block';a.style.display=open?'block':'none';if(open)loadAccounts()};
+
+/* ---------- 시작 ---------- */
+(async()=>{
+  if(!token)return showLogin();
+  try{me=await api('/api/me');enter()}catch(e){if(e.status===401)logout();else showLogin('서버에 연결할 수 없어요.')}
+})();
+</script>
+</body>
+</html>
